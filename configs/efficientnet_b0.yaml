@@ -1,0 +1,24 @@
+# Default training configuration. Override any key from the CLI, e.g.
+#   python -m covidct.train --config configs/default.yaml model.name=resnet50 train.epochs=20
+seed: 42
+
+data:
+  splits_csv: data/splits.csv
+  image_size: 224
+  batch_size: 32
+  num_workers: 2
+
+model:
+  name: efficientnet_b0
+  pretrained: true
+  freeze_backbone: false
+  dropout: 0.3
+
+train:
+  epochs: 15
+  lr: 0.0003
+  weight_decay: 0.0001
+  early_stopping_patience: 5
+  amp: true             # mixed precision when CUDA is available
+
+output_dir: outputs

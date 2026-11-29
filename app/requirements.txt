@@ -1,0 +1,11 @@
+# Requirements for the Hugging Face Space (CPU)
+torch
+torchvision
+numpy
+pandas
+scikit-learn
+matplotlib
+Pillow
+PyYAML
+tqdm
+gradio>=4.0
