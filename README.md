@@ -43,6 +43,7 @@ why patient-level splitting matters.
 │   ├── train.py            Training loop (AdamW, cosine LR, AMP, early stopping)
 │   ├── evaluate.py         Confusion matrix, sensitivity, specificity, ROC-AUC, plots
 │   ├── metrics.py          Metric helpers
+│   ├── threshold.py        Validation-based threshold tuning + bootstrap CIs
 │   └── gradcam.py          Dependency-free Grad-CAM
 └── tests/                  Smoke tests on synthetic images
 ```
@@ -64,6 +65,9 @@ python -m covidct.train --config configs/efficientnet_b0.yaml train.epochs=20
 
 # 3. Evaluate on the held-out test split
 python -m covidct.evaluate --checkpoint outputs/<run>/best.pt
+
+# 3b. Tune the decision threshold on validation, report test with 95% CIs
+python -m covidct.threshold --checkpoint outputs/<run>/best.pt --target-sensitivity 0.95
 
 # 4. Explain a prediction
 python -m covidct.gradcam --checkpoint outputs/<run>/best.pt --image path/to/slice.png

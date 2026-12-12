@@ -54,3 +54,12 @@ def test_binary_metrics():
     assert m["tp"] == 1 and m["tn"] == 1 and m["fp"] == 1 and m["fn"] == 1
     assert m["sensitivity"] == 0.5 and m["specificity"] == 0.5
     assert m["roc_auc"] == 0.75
+
+
+def test_threshold_for_sensitivity_meets_target():
+    from covidct.threshold import threshold_for_sensitivity
+    y = np.array([1] * 10 + [0] * 10)
+    p = np.concatenate([np.linspace(0.05, 0.95, 10), np.linspace(0.0, 0.4, 10)])
+    t = threshold_for_sensitivity(y, p, 0.9)
+    assert binary_metrics(y, p, t)["sensitivity"] >= 0.9
+    assert t > 0.05  # highest threshold that still meets the target, not simply 0

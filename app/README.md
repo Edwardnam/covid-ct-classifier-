@@ -6,6 +6,7 @@
    - `app/requirements.txt` → `requirements.txt`
    - `src/covidct/` → `covidct/`
    - your trained checkpoint → `model.pt` (track it with Git LFS: `git lfs track "*.pt"`)
+   - `threshold.json` from the same run folder (written by `python -m covidct.threshold`), so the demo uses the tuned cutoff
    - optional: a few **de-identified, public-dataset** example slices into `examples/`
 3. Add this front-matter at the top of the Space's `README.md`:
 
