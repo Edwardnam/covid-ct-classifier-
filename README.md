@@ -103,6 +103,27 @@ Test split (373 slices: 197 COVID, 176 non-COVID), decision threshold 0.5. Image
 | ResNet50        |    0.912 |       0.832 |       1.000 |   0.996 |
 | EfficientNet-B0 |    0.914 |       0.838 |       1.000 |   0.996 |
 
+### Tuned decision threshold (EfficientNet-B0)
+
+The default 0.5 cutoff misses COVID slices, which is the costlier error for screening. The threshold was
+chosen on the **validation** split as the highest cutoff reaching ≥95% sensitivity, then applied once to
+the test split. Brackets are 95% bootstrap confidence intervals (1,000 resamples).
+
+| Threshold (chosen on val)    | Accuracy           | Sensitivity        | Specificity        | Precision          |
+|------------------------------|--------------------|--------------------|--------------------|--------------------|
+| Default, t = 0.5             | 0.914 [0.88–0.94]  | 0.838 [0.78–0.88]  | 1.000 [1.00–1.00]  | 1.000 [1.00–1.00]  |
+| **Sensitivity ≥ 0.95, t = 0.003** | **0.968 [0.95–0.98]** | **0.980 [0.96–1.00]** | **0.955 [0.92–0.98]** | **0.960 [0.93–0.99]** |
+| Youden, t = 0.001            | 0.954 [0.93–0.98]  | 0.980 [0.96–1.00]  | 0.926 [0.89–0.96]  | 0.937 [0.90–0.97]  |
+
+Test ROC-AUC 0.996 [0.992–0.999].
+
+- Missed COVID slices fall from **32 to 4** (of 197), at the cost of **8 false positives** (of 176).
+- The tuned threshold is tiny (0.003): the model pushes probabilities to the extremes, so its scores rank
+  well but are **not calibrated**. A threshold this small is fragile under distribution shift; calibration
+  (e.g. temperature scaling) is on the roadmap.
+
+<!-- TODO: add docs/img/roc_thresholds_test.png (rerun covidct.threshold after git pull for exact t labels) -->
+
 **Takeaways**
 
 - Transfer learning clearly beats the from-scratch baseline: ROC-AUC 0.996 vs 0.935, and ~70% fewer
@@ -144,9 +165,9 @@ Validating on an external dataset (e.g. COVIDx-CT) is the most important next st
 - [x] Project scaffold, data pipeline, models, evaluation, Grad-CAM, demo
 - [x] Grad-CAM analysis of the final model
 - [x] Train all three models and fill in the results table
-- [ ] Threshold tuning on validation (e.g. fix sensitivity ≥ 0.95, report specificity)
+- [x] Threshold tuning on validation (sensitivity ≥ 0.95 → test sensitivity 0.98, specificity 0.955)
 - [ ] Calibration (reliability diagram, temperature scaling)
-- [ ] Bootstrap confidence intervals for test metrics
+- [x] Bootstrap confidence intervals for test metrics
 - [ ] Add COVIDx-CT with true patient-level splits; cross-dataset evaluation (tests the shortcut concern)
 - [ ] Lung segmentation / masking so the model can only use lung tissue
 - [ ] Deploy the Gradio demo to Hugging Face Spaces
