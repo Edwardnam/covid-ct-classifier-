@@ -8,9 +8,6 @@ import argparse
 import json
 from pathlib import Path
 
-import matplotlib
-
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
@@ -64,6 +61,8 @@ def plot_roc(y, p, auc: float, out: Path):
 
 
 def main():
+    # Headless backend only for the CLI; importing this module (e.g. in a notebook) keeps inline plots working.
+    plt.switch_backend("Agg")
     ap = argparse.ArgumentParser()
     ap.add_argument("--checkpoint", required=True)
     ap.add_argument("--split", default="test", choices=["val", "test"])
