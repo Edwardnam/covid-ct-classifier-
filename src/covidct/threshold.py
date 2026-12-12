@@ -114,11 +114,11 @@ def main():
     plot_operating_points(y_test, p_test, {k: v["test"] for k, v in report.items()},
                           out_dir / "roc_thresholds_test.png")
 
-    print(f"{'rule':<12} {'thr':>6} | " + " ".join(f"{k:>11}" for k in KEYS) + "   (TEST, 95% CI)")
+    print(f"{'rule':<12} {'thr':>9} | " + " ".join(f"{k:>11}" for k in KEYS) + "   (TEST, 95% CI)")
     for name, r in report.items():
         cells = [f"{r['test'][k]:.3f}" for k in KEYS]
         print(f"{name:<12} {r['threshold']:>9.3g} | " + " ".join(f"{c:>11}" for c in cells))
-        print(" " * 22 + " ".join(f"{'[%.2f-%.2f]' % tuple(r['test_ci95'][k]):>11}" for k in KEYS))
+        print(" " * 25 + " ".join(f"{'[%.2f-%.2f]' % tuple(r['test_ci95'][k]):>11}" for k in KEYS))
     print(f"\nTest ROC-AUC {report['default']['test']['roc_auc']:.3f} "
           f"[{report['default']['test_ci95']['roc_auc'][0]:.3f}-{report['default']['test_ci95']['roc_auc'][1]:.3f}]")
     print(f"Saved {out_dir / 'threshold.json'} (demo uses this) and threshold_report.json")
