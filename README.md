@@ -90,20 +90,31 @@ No GPU? Use the [Colab notebook](notebooks/colab_quickstart.ipynb).
 
 ## Results
 
-> TODO: fill in after training. Report test-split numbers with the split strategy used.
+Test split (373 slices: 197 COVID, 176 non-COVID), decision threshold 0.5. Image-level split, see
+[Limitations](#limitations): numbers are likely optimistic.
 
 | Model           | Accuracy | Sensitivity | Specificity | ROC-AUC |
 |-----------------|---------:|------------:|------------:|--------:|
-| SimpleCNN       |   TODO   |    TODO     |    TODO     |  TODO   |
-| ResNet50        |   TODO   |    TODO     |    TODO     |  TODO   |
-| EfficientNet-B0 |   TODO   |    TODO     |    TODO     |  TODO   |
+| SimpleCNN       |    0.826 |       0.716 |       0.949 |   0.935 |
+| ResNet50        |    0.912 |       0.832 |       1.000 |   0.996 |
+| EfficientNet-B0 |    0.914 |       0.838 |       1.000 |   0.996 |
 
-<!-- TODO: add confusion matrix, ROC curve and Grad-CAM examples, e.g. docs/img/roc_resnet50.png -->
+**Takeaways**
+
+- Transfer learning clearly beats the from-scratch baseline: ROC-AUC 0.996 vs 0.935, and ~70% fewer
+  missed COVID slices (32 vs 56).
+- ResNet50 and EfficientNet-B0 are effectively tied; EfficientNet-B0 was selected as the final model on
+  validation AUC (0.9928 vs 0.9912) and is ~5x smaller (5.3M vs 25.6M parameters).
+- At the default 0.5 threshold the models are conservative: zero false positives, but ~16% of COVID
+  slices are missed. The near-perfect AUC means a lower threshold, tuned on validation, should raise
+  sensitivity at little cost to specificity (see roadmap).
+
+<!-- TODO: add confusion matrix, ROC curve and Grad-CAM examples, e.g. docs/img/roc_efficientnet_b0.png -->
 
 ## Roadmap
 
 - [x] Project scaffold, data pipeline, models, evaluation, Grad-CAM, demo
-- [ ] Train all three models and fill in the results table
+- [x] Train all three models and fill in the results table
 - [ ] Threshold tuning on validation (e.g. fix sensitivity ≥ 0.95, report specificity)
 - [ ] Calibration (reliability diagram, temperature scaling)
 - [ ] Bootstrap confidence intervals for test metrics
