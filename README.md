@@ -109,16 +109,42 @@ Test split (373 slices: 197 COVID, 176 non-COVID), decision threshold 0.5. Image
   slices are missed. The near-perfect AUC means a lower threshold, tuned on validation, should raise
   sensitivity at little cost to specificity (see roadmap).
 
-<!-- TODO: add confusion matrix, ROC curve and Grad-CAM examples, e.g. docs/img/roc_efficientnet_b0.png -->
+## Explainability (Grad-CAM)
+
+Grad-CAM heatmaps for EfficientNet-B0 on 8 random test slices (top: true COVID, bottom: true non-COVID).
+Each map highlights the evidence for the class the model *predicted*: red = strong influence, blue = little.
+
+![Grad-CAM on test slices](docs/img/gradcam_grid.png)
+
+**What the heatmaps show**
+
+- **Correct COVID predictions focus on plausible lesions.** In the two detected cases (p = 0.66 and 1.00),
+  attention concentrates on a focal region of the posterior lower lobe, where COVID-19 ground-glass
+  opacities typically appear.
+- **Missed COVID slices are confidently wrong.** Two COVID slices scored p ≤ 0.02, with attention on the
+  chest wall and image borders. Labels are assigned per patient, so some COVID-labelled slices may contain
+  no visible lesion; the confident errors also point to poor calibration.
+- **Non-COVID predictions rely largely on regions outside the lungs** (body outline, chest wall, spine,
+  image edges). Combined with visible differences in contrast and framing between the two classes, this
+  suggests the model has partly learned dataset-specific acquisition characteristics rather than disease
+  alone.
+
+**Takeaway:** when the model detects COVID it looks in the right place, but its near-perfect ROC-AUC is
+likely inflated by shortcut features and is unlikely to transfer to scans from other hospitals or scanners.
+Validating on an external dataset (e.g. COVIDx-CT) is the most important next step.
+
+<!-- TODO: optionally add confusion matrix and ROC curve images, e.g. docs/img/roc_efficientnet_b0.png -->
 
 ## Roadmap
 
 - [x] Project scaffold, data pipeline, models, evaluation, Grad-CAM, demo
+- [x] Grad-CAM analysis of the final model
 - [x] Train all three models and fill in the results table
 - [ ] Threshold tuning on validation (e.g. fix sensitivity ≥ 0.95, report specificity)
 - [ ] Calibration (reliability diagram, temperature scaling)
 - [ ] Bootstrap confidence intervals for test metrics
-- [ ] Add COVIDx-CT with true patient-level splits; cross-dataset evaluation
+- [ ] Add COVIDx-CT with true patient-level splits; cross-dataset evaluation (tests the shortcut concern)
+- [ ] Lung segmentation / masking so the model can only use lung tissue
 - [ ] Deploy the Gradio demo to Hugging Face Spaces
 - [ ] Experiment tracking (Weights & Biases or MLflow)
 
@@ -130,8 +156,9 @@ Test split (373 slices: 197 COVID, 176 non-COVID), decision threshold 0.5. Image
   mapping. Without it, slices from one patient can appear in both train and test, inflating metrics.
   The split script warns when this happens.
 - **Slice-level, not study-level.** Real diagnosis uses full CT volumes plus clinical context.
-- **Shortcut learning risk.** High scores may come from image artefacts (borders, text, contrast)
-  rather than lung pathology. Grad-CAM helps spot this but does not rule it out.
+- **Shortcut learning (observed).** Grad-CAM shows non-COVID predictions relying largely on regions
+  outside the lungs, so high scores partly reflect image characteristics (framing, contrast, scanner)
+  rather than lung pathology. See [Explainability](#explainability-grad-cam).
 - **"Non-COVID" is heterogeneous.** It mixes healthy scans and other lung diseases.
 
 ## Disclaimer
