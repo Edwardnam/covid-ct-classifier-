@@ -39,7 +39,7 @@ def build_demo(checkpoint: str):
             return None, None, ""
         vis, _, probs = explain(model, name, image, size, class_idx=1)
         call = "COVID-19 suspected" if probs[1] >= threshold else "No COVID-19 pattern detected"
-        decision = f"**Model output:** {call} (p(COVID) = {probs[1]:.2f}, decision threshold = {threshold:.2f})"
+        decision = f"**Model output:** {call} (p(COVID) = {probs[1]:.3g}, decision threshold = {threshold:.3g})"
         return {CLASSES[i]: float(probs[i]) for i in range(len(CLASSES))}, vis, decision
 
     with gr.Blocks(title="COVID-19 CT classifier") as demo:

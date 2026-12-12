@@ -64,7 +64,7 @@ def plot_operating_points(y, p, points: dict, out: Path):
     ax.plot([0, 1], [0, 1], "--", color="grey")
     for name, m in points.items():
         ax.scatter(1 - m["specificity"], m["sensitivity"], s=60, zorder=3,
-                   label=f"{name} (t={m['threshold']:.2f})")
+                   label=f"{name} (t={m['threshold']:.3g})")
     ax.set_xlabel("False positive rate (1 - specificity)")
     ax.set_ylabel("Sensitivity")
     ax.set_title("Operating points on test")
@@ -117,7 +117,7 @@ def main():
     print(f"{'rule':<12} {'thr':>6} | " + " ".join(f"{k:>11}" for k in KEYS) + "   (TEST, 95% CI)")
     for name, r in report.items():
         cells = [f"{r['test'][k]:.3f}" for k in KEYS]
-        print(f"{name:<12} {r['threshold']:>6.3f} | " + " ".join(f"{c:>11}" for c in cells))
+        print(f"{name:<12} {r['threshold']:>9.3g} | " + " ".join(f"{c:>11}" for c in cells))
         print(" " * 22 + " ".join(f"{'[%.2f-%.2f]' % tuple(r['test_ci95'][k]):>11}" for k in KEYS))
     print(f"\nTest ROC-AUC {report['default']['test']['roc_auc']:.3f} "
           f"[{report['default']['test_ci95']['roc_auc'][0]:.3f}-{report['default']['test_ci95']['roc_auc'][1]:.3f}]")
