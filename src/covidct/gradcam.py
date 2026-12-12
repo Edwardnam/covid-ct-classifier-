@@ -55,10 +55,14 @@ def overlay(image: Image.Image, cam: np.ndarray, alpha: float = 0.4) -> Image.Im
     return Image.blend(base, Image.fromarray(heat), alpha)
 
 
-def explain(model, model_name: str, image: Image.Image, image_size: int = 224, device="cpu"):
+def explain(model, model_name: str, image: Image.Image, image_size: int = 224, device="cpu",
+            class_idx: int | None = None):
+    """Grad-CAM overlay. class_idx=None explains the predicted class; class_idx=1 always shows
+    evidence FOR COVID, which makes maps comparable across images."""
     tf = build_transforms(image_size, train=False)
     x = tf(image.convert("L")).unsqueeze(0).to(device)
-    cam, pred, probs = GradCAM(model, gradcam_target_layer(model, model_name))(x)
+    cam, pred, probs = GradCAM(model, gradcam_target_layer(model, model_name))(x, class_idx)
+    pred = int(probs.argmax())
     return overlay(image, cam), pred, probs
 
 
