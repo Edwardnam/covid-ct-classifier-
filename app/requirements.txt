@@ -1,4 +1,3 @@
-# Requirements for the Hugging Face Space (CPU)
 torch
 torchvision
 numpy
@@ -8,4 +7,3 @@ matplotlib
 Pillow
 PyYAML
 tqdm
-gradio>=4.0

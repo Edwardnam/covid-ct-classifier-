@@ -59,6 +59,9 @@ def build_demo(checkpoint: str):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--checkpoint", default=os.environ.get("MODEL_PATH", "model.pt"))
+    here = Path(__file__).resolve().parent
+    default = os.environ.get("MODEL_PATH") or next(
+        (str(here / n) for n in ("model.pt", "best.pt") if (here / n).exists()), "model.pt")
+    ap.add_argument("--checkpoint", default=default)
     args = ap.parse_args()
     build_demo(args.checkpoint).launch()
