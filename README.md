@@ -1,6 +1,9 @@
 # COVID-19 vs non-COVID Chest CT Classifier
 
+[![Live demo](https://img.shields.io/badge/%F0%9F%A4%97%20Live%20demo-Hugging%20Face-blue)](https://huggingface.co/spaces/EdwardNam/covid-ct-classifier)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Edwardnam/covid-ct-classifier-/blob/main/notebooks/colab_quickstart.ipynb)
+
+**▶ [Try the live demo](https://huggingface.co/spaces/EdwardNam/covid-ct-classifier):** upload a chest CT slice and get a prediction and heatmap. The model runs entirely in your browser (ONNX + onnxruntime-web), so images never leave your device.
 
 Binary classification of chest CT slices (COVID-19 vs non-COVID) with PyTorch: a small CNN baseline,
 transfer learning with ResNet50 and EfficientNet-B0, clinical-style evaluation, Grad-CAM explanations
@@ -174,7 +177,7 @@ Validating on an external dataset (e.g. COVIDx-CT) is the most important next st
 - [x] Bootstrap confidence intervals for test metrics
 - [ ] Add COVIDx-CT with true patient-level splits; cross-dataset evaluation (tests the shortcut concern)
 - [ ] Lung segmentation / masking so the model can only use lung tissue
-- [ ] Deploy the in-browser demo to a free Hugging Face Static Space
+- [x] Deploy the in-browser demo to a free Hugging Face Static Space
 - [ ] Experiment tracking (Weights & Biases or MLflow)
 
 ## Limitations
