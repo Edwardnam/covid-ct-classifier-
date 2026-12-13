@@ -9,4 +9,6 @@ PyYAML>=6.0
 tqdm>=4.66
 kaggle>=1.6
 gradio>=4.0
+onnx>=1.16
+onnxruntime>=1.18
 pytest>=8.0

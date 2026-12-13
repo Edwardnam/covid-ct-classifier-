@@ -63,3 +63,14 @@ def test_threshold_for_sensitivity_meets_target():
     t = threshold_for_sensitivity(y, p, 0.9)
     assert binary_metrics(y, p, t)["sensitivity"] >= 0.9
     assert t > 0.05  # highest threshold that still meets the target, not simply 0
+
+
+def test_onnx_export_matches_pytorch(tmp_path):
+    pytest.importorskip("onnxruntime")
+    from covidct.export_onnx import export
+    model = build_model("efficientnet_b0", pretrained=False)
+    cfg = {"model": {"name": "efficientnet_b0", "dropout": 0.3}, "data": {"image_size": 224}}
+    ckpt = tmp_path / "best.pt"
+    torch.save({"model_name": "efficientnet_b0", "state_dict": model.state_dict(), "config": cfg}, ckpt)
+    out = export(str(ckpt), str(tmp_path / "web" / "model.onnx"))  # asserts parity internally
+    assert out.exists() and (tmp_path / "web" / "threshold.json").exists()

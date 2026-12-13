@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COVID-19 CT Classifier: in-browser demo</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --text:#e8eaed; --muted:#9aa0a6; --accent:#5b8def; --warn:#f2b84b; --covid:#e8615a; --ok:#4cc38a; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width: 980px; margin: 0 auto; padding: 28px 20px 48px; }
+  h1 { font-size: 1.6rem; margin: 0 0 6px; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .warn { background: rgba(242,184,75,.12); border:1px solid rgba(242,184,75,.4); color: var(--warn); padding:10px 14px; border-radius:10px; font-size:.92rem; margin-bottom:18px; }
+  .grid { display:grid; grid-template-columns: 1fr 1fr; gap:18px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border-radius: 14px; padding: 16px; }
+  .card h2 { font-size: .95rem; color: var(--muted); font-weight: 600; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .04em; }
+  #drop { border: 2px dashed #3a3f4b; border-radius: 12px; min-height: 300px; display:flex; align-items:center; justify-content:center; text-align:center; cursor:pointer; color: var(--muted); position:relative; overflow:hidden; }
+  #drop.over { border-color: var(--accent); color: var(--text); }
+  #drop canvas { max-width:100%; display:block; border-radius:8px; }
+  canvas#cam { width:100%; border-radius:8px; display:block; background:#000; aspect-ratio:1/1; }
+  .bar { height: 12px; background:#2a2e37; border-radius: 6px; overflow:hidden; margin: 6px 0 12px; }
+  .bar > div { height:100%; width:0; background: var(--covid); transition: width .3s; }
+  .row { display:flex; justify-content:space-between; font-size:.95rem; }
+  #decision { font-size: 1.15rem; font-weight: 650; margin: 8px 0 4px; }
+  .muted { color: var(--muted); font-size: .88rem; line-height: 1.45; }
+  #status { margin-top: 10px; }
+  a { color: var(--accent); }
+  .legend { display:flex; align-items:center; gap:8px; margin-top:8px; font-size:.8rem; color:var(--muted); }
+  .legend span.g { flex:1; height:8px; border-radius:4px; background: linear-gradient(90deg,#00008f,#0000ff,#00ffff,#ffff00,#ff0000,#800000); }
+</style>
+</head>
+<body>
+<main>
+  <h1>COVID-19 vs non-COVID chest CT classifier</h1>
+  <p class="sub">EfficientNet-B0 with a class-activation heatmap. The model runs entirely in your browser, so images are never uploaded anywhere.</p>
+  <div class="warn"><b>Research demo only.</b> This is not a medical device and must not be used for diagnosis. It was trained on a small public dataset and is known to rely partly on non-lung image features.</div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>1. CT slice</h2>
+      <div id="drop"><div id="dropText">Drop a chest CT slice here<br>or click to choose (PNG / JPG)</div></div>
+      <input id="file" type="file" accept="image/*" hidden>
+      <div id="status" class="muted">Loading model…</div>
+    </div>
+    <div class="card">
+      <h2>2. Model output</h2>
+      <div class="row"><span>p(COVID)</span><span id="pval">–</span></div>
+      <div class="bar"><div id="pbar"></div></div>
+      <div id="decision">–</div>
+      <div class="muted" id="thrNote"></div>
+      <h2 style="margin-top:16px">3. Heatmap: regions supporting COVID</h2>
+      <canvas id="cam" width="448" height="448"></canvas>
+      <div class="legend">low<span class="g"></span>high</div>
+    </div>
+  </div>
+
+  <p class="muted" style="margin-top:22px">
+    Test results (image-level split, likely optimistic): sensitivity 0.980, specificity 0.955, ROC-AUC 0.996 at a threshold tuned on validation.
+    Data: <a href="https://www.kaggle.com/datasets/plameneduardo/sarscov2-ctscan-dataset" target="_blank" rel="noopener">SARS-CoV-2 CT-scan dataset</a> (Soares et al., 2020, CC BY-NC-SA 4.0).
+    Code: <a href="https://github.com/Edwardnam/covid-ct-classifier-" target="_blank" rel="noopener">github.com/Edwardnam/covid-ct-classifier-</a>
+  </p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+<script>
+const SIZE = 224;
+const MEAN = [0.485, 0.456, 0.406], STD = [0.229, 0.224, 0.225];
+let session = null, threshold = 0.5;
+const $ = (id) => document.getElementById(id);
+
+function fmt(x) { return x >= 0.01 ? x.toFixed(2) : x.toPrecision(2); }
+
+async function init() {
+  try {
+    ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+    try { threshold = (await (await fetch("threshold.json")).json()).threshold ?? 0.5; } catch (e) {}
+    session = await ort.InferenceSession.create("model.onnx", { executionProviders: ["wasm"] });
+    $("status").textContent = "Model ready. Add an image to classify.";
+    $("thrNote").textContent = `Decision threshold ${fmt(threshold)} (chosen on validation for ≥95% sensitivity).`;
+  } catch (e) {
+    $("status").textContent = "Could not load the model: " + e.message;
+  }
+}
+
+// Same preprocessing as training: grayscale -> resize 224x224 -> 3 channels -> ImageNet normalisation.
+function preprocess(img) {
+  const c = document.createElement("canvas"); c.width = SIZE; c.height = SIZE;
+  const ctx = c.getContext("2d"); ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, 0, 0, SIZE, SIZE);
+  const px = ctx.getImageData(0, 0, SIZE, SIZE).data;
+  const data = new Float32Array(3 * SIZE * SIZE);
+  const gray = new Float32Array(SIZE * SIZE);
+  for (let i = 0; i < SIZE * SIZE; i++) {
+    const g = (0.299 * px[4 * i] + 0.587 * px[4 * i + 1] + 0.114 * px[4 * i + 2]) / 255;
+    gray[i] = g;
+    for (let ch = 0; ch < 3; ch++) data[ch * SIZE * SIZE + i] = (g - MEAN[ch]) / STD[ch];
+  }
+  return { tensor: new ort.Tensor("float32", data, [1, 3, SIZE, SIZE]), gray };
+}
+
+function jet(v) { // v in [0,1] -> [r,g,b], matplotlib-like jet
+  const r = Math.min(Math.max(1.5 - Math.abs(4 * v - 3), 0), 1);
+  const g = Math.min(Math.max(1.5 - Math.abs(4 * v - 2), 0), 1);
+  const b = Math.min(Math.max(1.5 - Math.abs(4 * v - 1), 0), 1);
+  return [r * 255, g * 255, b * 255];
+}
+
+function drawCam(gray, cam, h, w) {
+  // Normalise CAM to [0,1], upsample bilinearly to SIZE, blend over the grayscale slice.
+  let lo = Infinity, hi = -Infinity;
+  for (const v of cam) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  const norm = (v) => (v - lo) / (hi - lo + 1e-8);
+  const out = document.createElement("canvas"); out.width = SIZE; out.height = SIZE;
+  const octx = out.getContext("2d"); const im = octx.createImageData(SIZE, SIZE);
+  for (let y = 0; y < SIZE; y++) {
+    const fy = Math.min(Math.max((y + 0.5) * h / SIZE - 0.5, 0), h - 1), y0 = Math.floor(fy), y1 = Math.min(y0 + 1, h - 1), dy = fy - y0;
+    for (let x = 0; x < SIZE; x++) {
+      const fx = Math.min(Math.max((x + 0.5) * w / SIZE - 0.5, 0), w - 1), x0 = Math.floor(fx), x1 = Math.min(x0 + 1, w - 1), dx = fx - x0;
+      const v = (1 - dy) * ((1 - dx) * cam[y0 * w + x0] + dx * cam[y0 * w + x1]) + dy * ((1 - dx) * cam[y1 * w + x0] + dx * cam[y1 * w + x1]);
+      const [r, g, b] = jet(norm(v)); const base = gray[y * SIZE + x] * 255; const a = 0.4, i = 4 * (y * SIZE + x);
+      im.data[i] = (1 - a) * base + a * r; im.data[i + 1] = (1 - a) * base + a * g; im.data[i + 2] = (1 - a) * base + a * b; im.data[i + 3] = 255;
+    }
+  }
+  octx.putImageData(im, 0, 0);
+  const vis = $("cam").getContext("2d"); vis.imageSmoothingQuality = "high";
+  vis.drawImage(out, 0, 0, $("cam").width, $("cam").height);
+}
+
+async function classify(file) {
+  if (!session) return;
+  const img = new Image(); img.src = URL.createObjectURL(file); await img.decode();
+  const drop = $("drop"); drop.innerHTML = ""; const preview = document.createElement("canvas");
+  preview.width = img.naturalWidth; preview.height = img.naturalHeight; preview.getContext("2d").drawImage(img, 0, 0); drop.appendChild(preview);
+  $("status").textContent = "Running model…";
+  const t0 = performance.now();
+  const { tensor, gray } = preprocess(img);
+  const out = await session.run({ input: tensor });
+  const p = out.probs.data[1];
+  const [, h, w] = out.cam.dims;
+  drawCam(gray, out.cam.data, h, w);
+  $("pval").textContent = fmt(p); $("pbar").style.width = (100 * p).toFixed(1) + "%";
+  const covid = p >= threshold;
+  $("decision").textContent = covid ? "COVID-19 pattern suspected" : "No COVID-19 pattern detected";
+  $("decision").style.color = covid ? "var(--covid)" : "var(--ok)";
+  $("status").textContent = `Done in ${Math.round(performance.now() - t0)} ms, on your device. Click the image area to try another.`;
+}
+
+const drop = $("drop"), fileIn = $("file");
+drop.onclick = () => fileIn.click();
+fileIn.onchange = () => fileIn.files[0] && classify(fileIn.files[0]);
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); e.dataTransfer.files[0] && classify(e.dataTransfer.files[0]); };
+init();
+</script>
+</body>
+</html>

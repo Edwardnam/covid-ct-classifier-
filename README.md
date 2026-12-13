@@ -30,7 +30,8 @@ why patient-level splitting matters.
 ## Project structure
 
 ```
-├── app/                    Gradio demo (+ Hugging Face Spaces notes)
+├── app/                    Gradio demo (local / paid Spaces)
+├── web/                    Free in-browser demo (ONNX + onnxruntime-web, Static Space)
 ├── configs/                YAML configs: simple_cnn, resnet50 (default), efficientnet_b0
 ├── data/                   Downloaded data lives here (git-ignored)
 ├── notebooks/              Colab quickstart
@@ -72,8 +73,11 @@ python -m covidct.threshold --checkpoint outputs/<run>/best.pt --target-sensitiv
 # 4. Explain a prediction
 python -m covidct.gradcam --checkpoint outputs/<run>/best.pt --image path/to/slice.png
 
-# 5. Demo
+# 5. Demo (local Gradio app)
 python app/app.py --checkpoint outputs/<run>/best.pt
+
+# 6. Free in-browser demo: export to ONNX, then see web/README.md
+python -m covidct.export_onnx --checkpoint outputs/<run>/best.pt --out web/model.onnx
 
 # Tests
 pytest -q
@@ -170,7 +174,7 @@ Validating on an external dataset (e.g. COVIDx-CT) is the most important next st
 - [x] Bootstrap confidence intervals for test metrics
 - [ ] Add COVIDx-CT with true patient-level splits; cross-dataset evaluation (tests the shortcut concern)
 - [ ] Lung segmentation / masking so the model can only use lung tissue
-- [ ] Deploy the Gradio demo to Hugging Face Spaces
+- [ ] Deploy the in-browser demo to a free Hugging Face Static Space
 - [ ] Experiment tracking (Weights & Biases or MLflow)
 
 ## Limitations
