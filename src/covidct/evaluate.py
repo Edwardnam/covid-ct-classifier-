@@ -65,21 +65,31 @@ def main():
     plt.switch_backend("Agg")
     ap = argparse.ArgumentParser()
     ap.add_argument("--checkpoint", required=True)
-    ap.add_argument("--split", default="test", choices=["val", "test"])
-    ap.add_argument("--threshold", type=float, default=0.5)
+    ap.add_argument("--split", default="test", help="val, test, or e.g. external")
+    ap.add_argument("--splits-csv", default=None, help="Evaluate on another dataset's splits CSV")
+    ap.add_argument("--tag", default=None, help="Suffix for output files, e.g. covidxct")
+    ap.add_argument("--threshold", default="0.5", help="A number, or 'tuned' to use threshold.json")
     args = ap.parse_args()
 
     device = get_device()
     model, cfg = load_checkpoint(args.checkpoint, device)
     d = cfg["data"]
-    loader = build_loaders(d["splits_csv"], d["image_size"], d["batch_size"], d["num_workers"])[args.split]
-    y, p = predict(model, loader, device)
-    metrics = binary_metrics(y, p, args.threshold)
-
     out_dir = Path(args.checkpoint).parent
-    (out_dir / f"metrics_{args.split}.json").write_text(json.dumps(metrics, indent=2))
-    plot_confusion(metrics, out_dir / f"confusion_{args.split}.png")
-    plot_roc(y, p, metrics["roc_auc"], out_dir / f"roc_{args.split}.png")
+    if args.threshold == "tuned":
+        threshold = json.loads((out_dir / "threshold.json").read_text())["threshold"]
+    else:
+        threshold = float(args.threshold)
+    csv = args.splits_csv or d["splits_csv"]
+    loader = build_loaders(csv, d["image_size"], d["batch_size"], d["num_workers"], splits=(args.split,))[args.split]
+    y, p = predict(model, loader, device)
+    metrics = binary_metrics(y, p, threshold)
+    metrics["n"] = int(len(y))
+    metrics["splits_csv"] = str(csv)
+
+    name = f"{args.split}_{args.tag}" if args.tag else args.split
+    (out_dir / f"metrics_{name}.json").write_text(json.dumps(metrics, indent=2))
+    plot_confusion(metrics, out_dir / f"confusion_{name}.png")
+    plot_roc(y, p, metrics["roc_auc"], out_dir / f"roc_{name}.png")
     print(json.dumps(metrics, indent=2))
 
 

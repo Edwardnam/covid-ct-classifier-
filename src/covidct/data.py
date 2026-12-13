@@ -140,10 +140,11 @@ class CTSliceDataset(Dataset):
         return img, torch.tensor(self.labels[idx], dtype=torch.long)
 
 
-def build_loaders(splits_csv: str | Path, image_size: int, batch_size: int, num_workers: int = 2):
+def build_loaders(splits_csv: str | Path, image_size: int, batch_size: int, num_workers: int = 2,
+                  splits: tuple[str, ...] | None = None):
     df = pd.read_csv(splits_csv)
     loaders = {}
-    for split in ("train", "val", "test"):
+    for split in splits or ("train", "val", "test"):
         part = df[df["split"] == split]
         ds = CTSliceDataset(part, build_transforms(image_size, train=(split == "train")))
         loaders[split] = DataLoader(
