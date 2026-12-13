@@ -45,9 +45,9 @@ def parse_source_patient(fname: str) -> tuple[str, str]:
     m = re.match(r"^(NCP|CP|Normal)_(\d+)_", fname)
     if m:
         return "CNCB", f"{m.group(1)}_{m.group(2)}"
-    m = re.match(r"^(COVIDCTMD-P\d+)", fname)
-    if m:
-        return "COVID-CT-MD", m.group(1)
+    if fname.startswith("COVIDCTMD"):
+        # e.g. COVIDCTMD-P002-IM0025.png; other classes may carry an extra tag before -IM<slice>
+        return "COVID-CT-MD", re.sub(r"-IM\d+$", "", Path(fname).stem)
     stem = Path(fname).stem
     return re.match(r"^[A-Za-z]+", fname).group(0) if re.match(r"^[A-Za-z]", fname) else "other", \
         re.sub(r"[_-]?\d+$", "", stem)
@@ -112,6 +112,8 @@ def main():
     ap.add_argument("--binary", action="store_true", help="Keep Normal vs COVID-19 only (labels 0/1)")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--dry-run", action="store_true", help="Only print the plan, read no images")
+    ap.add_argument("--only", nargs="+", default=None, choices=["train", "val", "test", "external"],
+                    help="Only (re)build these splits and merge them into an existing splits.csv")
     args = ap.parse_args()
 
     df = read_labels(Path(args.labels))
@@ -129,6 +131,8 @@ def main():
     ext = sample_patients(df[df["source"] == "COVID-CT-MD"], args.external_patients, args.slices_per_patient, args.seed)
     parts.append(ext.assign(split="external"))
     sub = pd.concat(parts, ignore_index=True)
+    if args.only:
+        sub = sub[sub["split"].isin(args.only)]
 
     names = ["Normal", "COVID-19"] if args.binary else CLASS_NAMES
     sub["class"] = sub["label"].map(dict(enumerate(names)))
@@ -164,7 +168,12 @@ def main():
     sub = sub.dropna(subset=["path"])
     sub["group"] = sub["patient"]
     cols = ["path", "filename", "label", "class", "split", "source", "patient", "group"]
-    sub[cols].to_csv(out / "splits.csv", index=False)
+    sub = sub[cols]
+    existing = out / "splits.csv"
+    if args.only and existing.exists():
+        old = pd.read_csv(existing)
+        sub = pd.concat([old[~old["split"].isin(args.only)], sub], ignore_index=True)
+    sub.to_csv(existing, index=False)
     print(f"Wrote {len(sub):,} images and {out / 'splits.csv'}")
 
 
