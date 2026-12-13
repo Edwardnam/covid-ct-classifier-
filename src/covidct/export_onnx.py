@@ -42,7 +42,7 @@ class CamWrapper(nn.Module):
         fmap = self.body(x)                       # [1, C, H, W]
         logits = self.linear(fmap.mean(dim=(2, 3)))
         probs = torch.softmax(logits, dim=1)
-        w = self.linear.weight[1].view(1, -1, 1, 1)  # COVID class weights
+        w = self.linear.weight[-1].view(1, -1, 1, 1)  # COVID = last class (1 of 2, or 2 of 3)
         cam = torch.relu((w * fmap).sum(dim=1))   # [1, H, W]
         return probs, cam
 

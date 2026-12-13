@@ -31,3 +31,45 @@ def binary_metrics(y_true, y_prob, threshold: float = 0.5) -> dict:
 def roc_points(y_true, y_prob):
     fpr, tpr, thr = roc_curve(y_true, y_prob)
     return fpr, tpr, thr
+
+
+def multiclass_metrics(y_true, y_prob, class_names=None) -> dict:
+    """y_prob: [N, C] probabilities. Per-class sensitivity/specificity (one-vs-rest), macro ROC-AUC."""
+    y_true = np.asarray(y_true).astype(int)
+    y_prob = np.asarray(y_prob, dtype=float)
+    n_cls = y_prob.shape[1]
+    names = class_names or [str(i) for i in range(n_cls)]
+    y_pred = y_prob.argmax(1)
+    cm = confusion_matrix(y_true, y_pred, labels=list(range(n_cls)))
+    per_class = {}
+    for c, name in enumerate(names):
+        tp = cm[c, c]; fn = cm[c].sum() - tp; fp = cm[:, c].sum() - tp; tn = cm.sum() - tp - fn - fp
+        auc = roc_auc_score(y_true == c, y_prob[:, c]) if len(set(y_true == c)) == 2 else float("nan")
+        per_class[name] = {
+            "sensitivity": float(tp / (tp + fn)) if tp + fn else float("nan"),
+            "specificity": float(tn / (tn + fp)) if tn + fp else float("nan"),
+            "precision": float(tp / (tp + fp)) if tp + fp else float("nan"),
+            "roc_auc": float(auc), "n": int(cm[c].sum()),
+        }
+    aucs = [v["roc_auc"] for v in per_class.values() if not np.isnan(v["roc_auc"])]
+    return {
+        "accuracy": float((y_pred == y_true).mean()),
+        "macro_roc_auc": float(np.mean(aucs)) if aucs else float("nan"),
+        "macro_sensitivity": float(np.nanmean([v["sensitivity"] for v in per_class.values()])),
+        "per_class": per_class,
+        "confusion_matrix": cm.tolist(),
+        "class_names": names,
+    }
+
+
+def aggregate_by_patient(y_true, y_prob, patients):
+    """Average slice probabilities per patient; label = the patient's (single) label."""
+    import pandas as pd
+
+    y_prob = np.asarray(y_prob, dtype=float)
+    cols = [f"p{i}" for i in range(y_prob.shape[1])] if y_prob.ndim == 2 else ["p"]
+    df = pd.DataFrame(y_prob.reshape(len(y_prob), -1), columns=cols)
+    df["y"], df["patient"] = np.asarray(y_true), np.asarray(patients)
+    g = df.groupby("patient").agg({**{c: "mean" for c in cols}, "y": "first"})
+    probs = g[cols].to_numpy()
+    return g["y"].to_numpy(), (probs if y_prob.ndim == 2 else probs[:, 0])

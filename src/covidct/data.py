@@ -157,9 +157,9 @@ def build_loaders(splits_csv: str | Path, image_size: int, batch_size: int, num_
     return loaders
 
 
-def class_weights(splits_csv: str | Path) -> torch.Tensor:
-    """Inverse-frequency weights from the training split (dataset is roughly balanced, but be safe)."""
+def class_weights(splits_csv: str | Path, num_classes: int = 2) -> torch.Tensor:
+    """Inverse-frequency weights from the training split."""
     df = pd.read_csv(splits_csv)
-    counts = np.bincount(df.loc[df["split"] == "train", "label"], minlength=2).astype(float)
-    w = counts.sum() / (2 * np.maximum(counts, 1))
+    counts = np.bincount(df.loc[df["split"] == "train", "label"], minlength=num_classes).astype(float)
+    w = counts.sum() / (num_classes * np.maximum(counts, 1))
     return torch.tensor(w, dtype=torch.float32)

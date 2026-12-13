@@ -1,0 +1,25 @@
+# Step 2: 3-class model on the single-source CNCB subset of COVIDx-CT (see notebooks/step2_covidxct.ipynb)
+seed: 42
+
+data:
+  splits_csv: /content/covidxct_subset_3class/splits.csv
+  image_size: 224
+  batch_size: 32
+  num_workers: 2
+  class_names: [Normal, Pneumonia, COVID-19]
+
+model:
+  name: efficientnet_b0
+  pretrained: true
+  freeze_backbone: false
+  dropout: 0.3
+  num_classes: 3
+
+train:
+  epochs: 15
+  lr: 0.0003
+  weight_decay: 0.0001
+  early_stopping_patience: 5
+  amp: true
+
+output_dir: outputs

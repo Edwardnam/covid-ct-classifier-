@@ -74,3 +74,20 @@ def test_onnx_export_matches_pytorch(tmp_path):
     torch.save({"model_name": "efficientnet_b0", "state_dict": model.state_dict(), "config": cfg}, ckpt)
     out = export(str(ckpt), str(tmp_path / "web" / "model.onnx"))  # asserts parity internally
     assert out.exists() and (tmp_path / "web" / "threshold.json").exists()
+
+
+def test_multiclass_metrics_and_patient_aggregation():
+    from covidct.metrics import aggregate_by_patient, multiclass_metrics
+    y = np.array([0, 0, 1, 1, 2, 2])
+    p = np.array([[.8, .1, .1], [.6, .3, .1], [.2, .7, .1], [.1, .3, .6], [.1, .1, .8], [.2, .2, .6]])
+    m = multiclass_metrics(y, p, ["N", "P", "C"])
+    assert m["confusion_matrix"] == [[2, 0, 0], [0, 1, 1], [0, 0, 2]]
+    assert m["per_class"]["P"]["sensitivity"] == 0.5 and m["per_class"]["C"]["specificity"] == 0.75
+    yp, pp = aggregate_by_patient(y, p, ["a", "a", "b", "b", "c", "c"])
+    assert list(yp) == [0, 1, 2] and pp.shape == (3, 3)
+    assert np.allclose(pp[1], [.15, .5, .35])
+
+
+def test_three_class_model_shapes():
+    model = build_model("efficientnet_b0", pretrained=False, num_classes=3)
+    assert model(torch.randn(2, 3, 224, 224)).shape == (2, 3)

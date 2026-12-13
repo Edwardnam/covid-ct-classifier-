@@ -10,11 +10,12 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 import torch
 
 from . import CLASSES
 from .data import build_loaders
-from .metrics import binary_metrics, roc_points
+from .metrics import aggregate_by_patient, binary_metrics, multiclass_metrics, roc_points
 from .models import build_model
 from .train import predict
 from .utils import get_device
@@ -24,7 +25,8 @@ def load_checkpoint(path: str | Path, device=None):
     device = device or get_device()
     ckpt = torch.load(path, map_location=device, weights_only=False)
     m = ckpt["config"]["model"]
-    model = build_model(ckpt["model_name"], pretrained=False, dropout=m.get("dropout", 0.3))
+    model = build_model(ckpt["model_name"], pretrained=False, dropout=m.get("dropout", 0.3),
+                        num_classes=m.get("num_classes", 2))
     model.load_state_dict(ckpt["state_dict"])
     return model.to(device).eval(), ckpt["config"]
 
@@ -41,6 +43,24 @@ def plot_confusion(metrics: dict, out: Path):
     ax.set_xlabel("Predicted")
     ax.set_ylabel("Actual")
     ax.set_title("Confusion matrix (test)")
+    fig.tight_layout()
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+
+
+def plot_confusion_multi(cm, names, title: str, out: Path):
+    cm = np.asarray(cm)
+    fig, ax = plt.subplots(figsize=(4.8, 4.2))
+    ax.imshow(cm, cmap="Blues")
+    for i in range(len(names)):
+        for j in range(len(names)):
+            ax.text(j, i, cm[i, j], ha="center", va="center", fontsize=12,
+                    color="white" if cm[i, j] > cm.max() / 2 else "black")
+    ax.set_xticks(range(len(names)), names)
+    ax.set_yticks(range(len(names)), names)
+    ax.set_xlabel("Predicted")
+    ax.set_ylabel("Actual")
+    ax.set_title(title)
     fig.tight_layout()
     fig.savefig(out, dpi=150)
     plt.close(fig)
@@ -82,16 +102,33 @@ def main():
     csv = args.splits_csv or d["splits_csv"]
     loader = build_loaders(csv, d["image_size"], d["batch_size"], d["num_workers"], splits=(args.split,))[args.split]
     y, p = predict(model, loader, device)
+    name = f"{args.split}_{args.tag}" if args.tag else args.split
+
+    if p.ndim == 2:  # multi-class
+        names = d.get("class_names")
+        metrics = {"slice": multiclass_metrics(y, p, names)}
+        plot_confusion_multi(metrics["slice"]["confusion_matrix"], metrics["slice"]["class_names"],
+                             f"Confusion matrix ({name}, slices)", out_dir / f"confusion_{name}.png")
+        patients = pd.read_csv(csv).query("split == @args.split")
+        if "patient" in patients.columns:
+            yp, pp = aggregate_by_patient(y, p, patients["patient"].to_numpy())
+            metrics["patient"] = multiclass_metrics(yp, pp, names)
+            plot_confusion_multi(metrics["patient"]["confusion_matrix"], metrics["patient"]["class_names"],
+                                 f"Confusion matrix ({name}, patients)", out_dir / f"confusion_{name}_patient.png")
+        (out_dir / f"metrics_{name}.json").write_text(json.dumps(metrics, indent=2))
+        for level, m in metrics.items():
+            print(f"\n[{level}-level] accuracy {m['accuracy']:.3f}  macro ROC-AUC {m['macro_roc_auc']:.3f}")
+            for cls, v in m["per_class"].items():
+                print(f"  {cls:<10} n={v['n']:<5} sens {v['sensitivity']:.3f}  spec {v['specificity']:.3f}  auc {v['roc_auc']:.3f}")
+        return
+
     metrics = binary_metrics(y, p, threshold)
     metrics["n"] = int(len(y))
     metrics["splits_csv"] = str(csv)
-
-    name = f"{args.split}_{args.tag}" if args.tag else args.split
     (out_dir / f"metrics_{name}.json").write_text(json.dumps(metrics, indent=2))
     plot_confusion(metrics, out_dir / f"confusion_{name}.png")
     plot_roc(y, p, metrics["roc_auc"], out_dir / f"roc_{name}.png")
     print(json.dumps(metrics, indent=2))
-
 
 if __name__ == "__main__":
     main()

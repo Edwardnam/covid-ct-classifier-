@@ -35,7 +35,7 @@ why patient-level splitting matters.
 ```
 ├── app/                    Gradio demo (local / paid Spaces)
 ├── web/                    Free in-browser demo (ONNX + onnxruntime-web, Static Space)
-├── configs/                YAML configs: simple_cnn, resnet50 (default), efficientnet_b0
+├── configs/                YAML configs: simple_cnn, resnet50 (default), efficientnet_b0, covidxct_3class
 ├── data/                   Downloaded data lives here (git-ignored)
 ├── notebooks/              Colab quickstart
 ├── scripts/

@@ -32,10 +32,11 @@ class SimpleCNN(nn.Module):
         return self.classifier(self.pool(self.features(x)))
 
 
-def build_model(name: str, pretrained: bool = True, freeze_backbone: bool = False, dropout: float = 0.3) -> nn.Module:
+def build_model(name: str, pretrained: bool = True, freeze_backbone: bool = False, dropout: float = 0.3,
+                num_classes: int = NUM_CLASSES) -> nn.Module:
     name = name.lower()
     if name == "simple_cnn":
-        return SimpleCNN(dropout=dropout)
+        return SimpleCNN(num_classes=num_classes, dropout=dropout)
 
     if name == "resnet50":
         weights = models.ResNet50_Weights.IMAGENET1K_V2 if pretrained else None
@@ -43,7 +44,7 @@ def build_model(name: str, pretrained: bool = True, freeze_backbone: bool = Fals
         if freeze_backbone:
             for p in model.parameters():
                 p.requires_grad = False
-        model.fc = nn.Sequential(nn.Dropout(dropout), nn.Linear(model.fc.in_features, NUM_CLASSES))
+        model.fc = nn.Sequential(nn.Dropout(dropout), nn.Linear(model.fc.in_features, num_classes))
         return model
 
     if name == "efficientnet_b0":
@@ -53,7 +54,7 @@ def build_model(name: str, pretrained: bool = True, freeze_backbone: bool = Fals
             for p in model.parameters():
                 p.requires_grad = False
         in_f = model.classifier[1].in_features
-        model.classifier = nn.Sequential(nn.Dropout(dropout), nn.Linear(in_f, NUM_CLASSES))
+        model.classifier = nn.Sequential(nn.Dropout(dropout), nn.Linear(in_f, num_classes))
         return model
 
     raise ValueError(f"Unknown model: {name}. Choose simple_cnn, resnet50 or efficientnet_b0.")
