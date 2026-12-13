@@ -141,6 +141,28 @@ Test ROC-AUC 0.996 [0.992–0.999].
   slices are missed. The near-perfect AUC means a lower threshold, tuned on validation, should raise
   sensitivity at little cost to specificity (see roadmap).
 
+## External validation (COVIDx-CT)
+
+The EfficientNet-B0 above was trained only on the Kaggle SARS-CoV-2 dataset (Brazil). To check whether it
+learned COVID-19 or dataset-specific cues, it was tested, **without retraining**, on scans from hospitals it
+never saw (COVIDx-CT, body-cropped slices, patient-disjoint sampling; see `notebooks/step2_covidxct.ipynb`).
+
+| External test set                 | Slices | Threshold       | ROC-AUC | Sensitivity | Specificity |
+|-----------------------------------|-------:|-----------------|--------:|------------:|------------:|
+| CNCB, China (COVID-19 vs Normal)  |  2,177 | 0.5             |   0.983 |       0.903 |       0.960 |
+| CNCB, China (COVID-19 vs Normal)  |  2,177 | tuned (0.003)   |   0.983 |       1.000 |       0.520 |
+| COVID-CT-MD, Iran (COVID-19 only) |    890 | 0.5             |       – |       0.191 |           – |
+| COVID-CT-MD, Iran (COVID-19 only) |    890 | tuned (0.003)   |       – |       0.609 |           – |
+
+**What this shows**
+
+- **Generalisation depends heavily on the target hospital.** On CNCB the model still ranks COVID-19 vs Normal
+  well (AUC 0.983), but on COVID-CT-MD it misses most COVID-19 slices (sensitivity 0.19 at 0.5).
+- **The tuned threshold does not transfer.** It fixes sensitivity but halves specificity on CNCB (0.96 → 0.52):
+  a threshold tuned on one hospital's score distribution is unreliable elsewhere, as the calibration caveat predicted.
+- The in-distribution 0.996 AUC therefore overstates real-world performance. COVID-CT-MD Normal/Pneumonia cases
+  are being added so its AUC can be measured. *(TODO)*
+
 ## Explainability (Grad-CAM)
 
 Grad-CAM heatmaps for EfficientNet-B0 on 8 random test slices (top: true COVID, bottom: true non-COVID).
